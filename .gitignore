@@ -1,0 +1,15 @@
+# Runtime state & local caches
+.data/
+*.tmp
+*.log
+quota-history.json
+widget-prefs.json
+widget-settings.json
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+node_modules/

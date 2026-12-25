@@ -1,0 +1,21 @@
+{
+  "name": "quota-monitor",
+  "displayName": "Quota Monitor",
+  "version": "1.0.0",
+  "description": "Real-time Antigravity model quota, reset countdown, credits, and usage trend monitor with an auxiliary side panel and a draggable Windows desktop widget.",
+  "author": {
+    "name": "Escaper-miles",
+    "url": "https://github.com/Escaper-miles"
+  },
+  "homepage": "https://github.com/Escaper-miles/agy-quota-monitor",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Escaper-miles/agy-quota-monitor"
+  },
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开 Quota Monitor 侧边栏面板",
+    "查看当前所有模型的剩余额度和重置倒计时",
+    "查看最近的额度消耗趋势和变化记录"
+  ]
+}

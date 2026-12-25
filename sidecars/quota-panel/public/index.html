@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quota Monitor · Antigravity 额度监控</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="status-dot" id="statusDot" title="连接状态"></span>
+          <div class="brand-text">
+            <h1>额度监控</h1>
+            <span class="subtitle" id="statusText">正在连接...</span>
+          </div>
+        </div>
+        <div class="controls">
+          <select id="pollSelect" class="ctrl-select" title="实时刷新频率" aria-label="刷新频率">
+            <option value="5000">5s</option>
+            <option value="10000" selected>10s</option>
+            <option value="30000">30s</option>
+            <option value="60000">60s</option>
+          </select>
+          <button id="refreshBtn" class="icon-btn" title="立即刷新" aria-label="立即刷新">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+              <path d="M21 3v5h-5" />
+            </svg>
+          </button>
+          <button id="widgetBtn" class="chip-btn hidden" title="打开/关闭可拖动桌面小组件">桌面组件</button>
+          <button id="viewModeBtn" class="chip-btn" title="切换简洁/详细模式">详细</button>
+          <button id="themeBtn" class="icon-btn" title="切换明暗主题" aria-label="切换主题">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="banner" class="banner hidden" role="alert"></div>
+
+      <section class="account-strip" id="accountStrip">
+        <div class="account-left">
+          <span class="plan-badge" id="planBadge">--</span>
+          <span class="account-email" id="accountEmail">--</span>
+        </div>
+        <div class="account-right">
+          <label id="widgetAutoWrap" class="auto-toggle hidden" title="每次打开 Antigravity 时自动弹出桌面小组件">
+            <input type="checkbox" id="widgetAutoCheck" checked />
+            <span>自启浮窗</span>
+          </label>
+          <span class="meta-time" id="lastUpdateText">--</span>
+        </div>
+      </section>
+
+      <section class="kpi-grid" aria-label="核心概览">
+        <div class="kpi-card">
+          <div class="kpi-label">最低剩余</div>
+          <div class="kpi-value" id="kpiLowest">--</div>
+          <div class="kpi-sub" id="kpiLowestSub">等待数据</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">下次重置</div>
+          <div class="kpi-value mono" id="kpiReset">--</div>
+          <div class="kpi-sub" id="kpiResetSub">--</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">活跃额度池</div>
+          <div class="kpi-value" id="kpiPools">--</div>
+          <div class="kpi-sub" id="kpiPoolsSub">--</div>
+        </div>
+      </section>
+
+      <section id="creditsSection" class="panel hidden">
+        <div class="section-head">
+          <h2>积分与附加额度</h2>
+          <span class="section-meta" id="creditsMeta"></span>
+        </div>
+        <div id="creditsGrid" class="credits-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="section-head">
+          <h2>模型额度池</h2>
+          <span class="section-meta" id="poolsMeta">按剩余升序</span>
+        </div>
+        <div id="poolsContainer" class="pools-list">
+          <div class="empty-state">正在获取实时额度数据...</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="section-head">
+          <h2>用量趋势</h2>
+          <div class="section-actions">
+            <span class="section-meta" id="trendMeta">实时采样</span>
+            <button id="clearHistoryBtn" class="text-btn" title="清除本地历史曲线">清空</button>
+          </div>
+        </div>
+        <div id="chartWrap" class="chart-wrap">
+          <div class="empty-mini">累计 2 个采样点后自动绘制趋势曲线</div>
+        </div>
+        <div id="chartLegend" class="chart-legend"></div>
+      </section>
+
+      <section class="panel">
+        <div class="section-head">
+          <h2>实时变动记录</h2>
+          <span class="section-meta" id="eventsMeta">0 条</span>
+        </div>
+        <div id="eventsList" class="events-list">
+          <div class="empty-mini">暂无用量变动，开始对话后将自动记录每次消耗与重置</div>
+        </div>
+      </section>
+
+      <section class="panel detail-only" id="modelsSection">
+        <div class="section-head">
+          <h2>全部模型明细</h2>
+          <span class="section-meta" id="modelsMeta">0 个模型</span>
+        </div>
+        <div class="table-wrap">
+          <table class="models-table">
+            <thead>
+              <tr>
+                <th>模型</th>
+                <th class="num">剩余</th>
+                <th class="num">重置倒计时</th>
+              </tr>
+            </thead>
+            <tbody id="modelsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <details class="diagnostics" id="diagnosticsDrawer">
+        <summary>连接与原始数据诊断</summary>
+        <div class="diag-body">
+          <div class="diag-grid" id="diagInfo"></div>
+          <pre id="rawPreview" class="raw-pre">暂无数据</pre>
+        </div>
+      </details>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
