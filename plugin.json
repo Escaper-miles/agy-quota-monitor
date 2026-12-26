@@ -1,7 +1,7 @@
 {
   "name": "quota-monitor",
   "displayName": "Quota Monitor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Real-time Antigravity model quota, reset countdown, credits, and usage trend monitor with an auxiliary side panel and a draggable Windows desktop widget.",
   "author": {
     "name": "Escaper-miles",

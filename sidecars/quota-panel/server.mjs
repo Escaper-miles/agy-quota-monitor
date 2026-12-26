@@ -37,6 +37,9 @@ const state = {
   lastPollAt: null,
   lastSuccessAt: null,
   source: 'initializing',
+  preferredProtocol: null,
+  consecutiveFailures: 0,
+  lastWarning: null,
   connected: false,
   error: null,
   snapshot: null,
@@ -870,7 +873,7 @@ function recordAnalytics(snapshot) {
 // Collectors (Sanctioned Env RPC + Official agy CLI Fallback)
 // ---------------------------------------------------------------------------
 
-function postConnectRpc(protocol, address, methodPath, csrfToken, bodyObj = {}, timeoutMs = 4500) {
+function postConnectRpc(protocol, address, methodPath, csrfToken, bodyObj = {}, timeoutMs = 15000) {
   return new Promise((resolve, reject) => {
     const cleanAddr = address.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
     const [hostname, portStr] = cleanAddr.split(':');
@@ -933,16 +936,26 @@ async function fetchFromLanguageServer() {
   }
 
   const rpcPath = '/exa.language_server_pb.LanguageServerService/GetUserStatus';
+  const primaryProto = state.preferredProtocol || 'http';
   let data = null;
-  let protocolUsed = 'http';
+  let protocolUsed = primaryProto;
+
   try {
-    data = await postConnectRpc('http', lsAddress, rpcPath, csrfToken, {});
-  } catch (httpErr) {
+    data = await postConnectRpc(primaryProto, lsAddress, rpcPath, csrfToken, {});
+    state.preferredProtocol = primaryProto;
+  } catch (primaryErr) {
+    const isTimeout = /timeout/i.test(primaryErr.message);
+    const canTryAltProto = !state.preferredProtocol && !isTimeout;
+    if (!canTryAltProto) {
+      throw new Error(`同步超时或暂不可达 (${primaryErr.message})`);
+    }
+    const altProto = primaryProto === 'http' ? 'https' : 'http';
     try {
-      protocolUsed = 'https';
-      data = await postConnectRpc('https', lsAddress, rpcPath, csrfToken, {});
-    } catch (httpsErr) {
-      throw new Error(`Language Server unreachable (${httpErr.message}; TLS fallback: ${httpsErr.message})`);
+      protocolUsed = altProto;
+      data = await postConnectRpc(altProto, lsAddress, rpcPath, csrfToken, {});
+      state.preferredProtocol = altProto;
+    } catch {
+      throw new Error(`Language Server 暂不可达 (${primaryErr.message})`);
     }
   }
 
@@ -1060,6 +1073,8 @@ function buildClientPayload() {
     connected: state.connected,
     source: state.source,
     error: state.error,
+    lastWarning: state.lastWarning,
+    consecutiveFailures: state.consecutiveFailures,
     lastPollAt: state.lastPollAt,
     lastSuccessAt: state.lastSuccessAt,
     pollIntervalMs: state.pollIntervalMs,
@@ -1115,6 +1130,8 @@ async function pollOnce(trigger = 'interval') {
     state.rawPreview = sanitizeRawPreview(fetched.payload);
     state.source = fetched.source;
     state.connected = true;
+    state.consecutiveFailures = 0;
+    state.lastWarning = null;
     state.error = null;
     state.lastSuccessAt = normalized.timestamp;
 
@@ -1125,8 +1142,14 @@ async function pollOnce(trigger = 'interval') {
     }
     return payload;
   } catch (err) {
-    state.connected = false;
-    state.error = err instanceof Error ? err.message : String(err);
+    const msg = err instanceof Error ? err.message : String(err);
+    state.consecutiveFailures += 1;
+    state.lastWarning = msg;
+    // Tolerate up to 2 transient timeouts when we already have fresh cached data
+    if (!state.snapshot || state.consecutiveFailures >= 3) {
+      state.connected = false;
+      state.error = `刷新失败（已连续 ${state.consecutiveFailures} 次）：${msg}`;
+    }
     broadcastSse('snapshot', buildClientPayload());
     return buildClientPayload();
   } finally {

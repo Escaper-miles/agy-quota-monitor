@@ -67,7 +67,7 @@ function Save-Prefs {
 $httpHandler = New-Object System.Net.Http.HttpClientHandler
 $httpHandler.UseProxy = $false
 $script:Http = New-Object System.Net.Http.HttpClient($httpHandler)
-$script:Http.Timeout = [TimeSpan]::FromSeconds(3)
+$script:Http.Timeout = [TimeSpan]::FromSeconds(8)
 
 $xamlString = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
